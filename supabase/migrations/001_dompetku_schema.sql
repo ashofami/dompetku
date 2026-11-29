@@ -11,15 +11,17 @@ create table if not exists public.profiles (
 create table if not exists public.categories (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  workspace text not null default 'pribadi' check (workspace in ('pribadi', 'sekolah')),
   name text not null,
   type text not null check (type in ('income', 'expense')),
   created_at timestamptz not null default now(),
-  unique (user_id, name, type)
+  unique (user_id, workspace, type, name)
 );
 
 create table if not exists public.transactions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  workspace text not null default 'pribadi' check (workspace in ('pribadi', 'sekolah')),
   category_id uuid not null references public.categories(id) on delete restrict,
   type text not null check (type in ('income', 'expense')),
   description text not null,
@@ -32,9 +34,9 @@ create table if not exists public.transactions (
 );
 
 create index if not exists profiles_email_idx on public.profiles (email);
-create index if not exists categories_user_idx on public.categories (user_id, type);
-create index if not exists transactions_user_idx on public.transactions (user_id, transaction_date);
-create index if not exists transactions_type_idx on public.transactions (user_id, type, transaction_date);
+create index if not exists categories_user_idx on public.categories (user_id, workspace, type);
+create index if not exists transactions_user_idx on public.transactions (user_id, workspace, transaction_date);
+create index if not exists transactions_type_idx on public.transactions (user_id, workspace, type, transaction_date);
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -72,44 +74,44 @@ begin
     full_name = coalesce(profiles.full_name, excluded.full_name),
     updated_at = now();
 
-  insert into public.categories (user_id, name, type)
+  insert into public.categories (user_id, workspace, name, type)
   values
-    (new.id, 'Gaji', 'income'),
-    (new.id, 'Freelance', 'income'),
-    (new.id, 'Bonus', 'income'),
-    (new.id, 'Investasi', 'income'),
-    (new.id, 'Bisnis', 'income'),
-    (new.id, 'Hadiah', 'income'),
-    (new.id, 'Tabungan', 'income'),
-    (new.id, 'BOS', 'income'),
-    (new.id, 'KJP', 'income'),
-    (new.id, 'SPP', 'income'),
-    (new.id, 'Pendapatan Akhir Tahun', 'income'),
-    (new.id, 'Lain-lain', 'income'),
-    (new.id, 'Makan', 'expense'),
-    (new.id, 'Jajan', 'expense'),
-    (new.id, 'Hiburan', 'expense'),
-    (new.id, 'Transportasi', 'expense'),
-    (new.id, 'Belanja', 'expense'),
-    (new.id, 'Tagihan', 'expense'),
-    (new.id, 'Kesehatan', 'expense'),
-    (new.id, 'Pendidikan', 'expense'),
-    (new.id, 'ATK & Administrasi', 'expense'),
-    (new.id, 'Kegiatan Pembelajaran', 'expense'),
-    (new.id, 'Kegiatan Siswa', 'expense'),
-    (new.id, 'Ujian & Evaluasi', 'expense'),
-    (new.id, 'Sarana & Prasarana', 'expense'),
-    (new.id, 'Kebersihan & Sanitasi', 'expense'),
-    (new.id, 'Listrik, Air & Internet', 'expense'),
-    (new.id, 'Pemeliharaan Gedung', 'expense'),
-    (new.id, 'Honorarium & Jasa', 'expense'),
-    (new.id, 'Konsumsi', 'expense'),
-    (new.id, 'Transportasi & Perjalanan Dinas', 'expense'),
-    (new.id, 'Kesehatan & Keamanan', 'expense'),
-    (new.id, 'Seragam & Perlengkapan', 'expense'),
-    (new.id, 'Pajak & Administrasi Bank', 'expense'),
-    (new.id, 'Lain-lain', 'expense')
-  on conflict (user_id, name, type) do nothing;
+    (new.id, 'pribadi', 'Gaji', 'income'),
+    (new.id, 'pribadi', 'Freelance', 'income'),
+    (new.id, 'pribadi', 'Bonus', 'income'),
+    (new.id, 'pribadi', 'Investasi', 'income'),
+    (new.id, 'pribadi', 'Bisnis', 'income'),
+    (new.id, 'pribadi', 'Hadiah', 'income'),
+    (new.id, 'pribadi', 'Lain-lain', 'income'),
+    (new.id, 'pribadi', 'Makan', 'expense'),
+    (new.id, 'pribadi', 'Jajan', 'expense'),
+    (new.id, 'pribadi', 'Hiburan', 'expense'),
+    (new.id, 'pribadi', 'Transportasi', 'expense'),
+    (new.id, 'pribadi', 'Belanja', 'expense'),
+    (new.id, 'pribadi', 'Tagihan', 'expense'),
+    (new.id, 'pribadi', 'Kesehatan', 'expense'),
+    (new.id, 'pribadi', 'Pendidikan', 'expense'),
+    (new.id, 'pribadi', 'Lain-lain', 'expense'),
+    (new.id, 'sekolah', 'Tabungan', 'income'),
+    (new.id, 'sekolah', 'BOS', 'income'),
+    (new.id, 'sekolah', 'KJP', 'income'),
+    (new.id, 'sekolah', 'SPP', 'income'),
+    (new.id, 'sekolah', 'Pendapatan Akhir Tahun', 'income'),
+    (new.id, 'sekolah', 'ATK & Administrasi', 'expense'),
+    (new.id, 'sekolah', 'Kegiatan Pembelajaran', 'expense'),
+    (new.id, 'sekolah', 'Kegiatan Siswa', 'expense'),
+    (new.id, 'sekolah', 'Ujian & Evaluasi', 'expense'),
+    (new.id, 'sekolah', 'Sarana & Prasarana', 'expense'),
+    (new.id, 'sekolah', 'Kebersihan & Sanitasi', 'expense'),
+    (new.id, 'sekolah', 'Listrik, Air & Internet', 'expense'),
+    (new.id, 'sekolah', 'Pemeliharaan Gedung', 'expense'),
+    (new.id, 'sekolah', 'Honorarium & Jasa', 'expense'),
+    (new.id, 'sekolah', 'Konsumsi', 'expense'),
+    (new.id, 'sekolah', 'Transportasi & Perjalanan Dinas', 'expense'),
+    (new.id, 'sekolah', 'Kesehatan & Keamanan', 'expense'),
+    (new.id, 'sekolah', 'Seragam & Perlengkapan', 'expense'),
+    (new.id, 'sekolah', 'Pajak & Administrasi Bank', 'expense')
+  on conflict (user_id, workspace, type, name) do nothing;
 
   return new;
 end;

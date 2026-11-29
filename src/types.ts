@@ -1,5 +1,7 @@
 export type TransactionType = 'income' | 'expense'
 
+export type WorkspaceMode = 'pribadi' | 'sekolah'
+
 export type UserProfile = {
   id: string
   full_name: string
@@ -9,6 +11,7 @@ export type UserProfile = {
 export type Transaction = {
   id: string
   user_id: string
+  workspace?: WorkspaceMode
   type: TransactionType
   category: string
   description: string

@@ -1,21 +1,21 @@
-import type { Transaction, TransactionType } from '../types'
+import type { Transaction, TransactionType, WorkspaceMode } from '../types'
 
-export const incomeCategories = [
+export const workspaceLabels: Record<WorkspaceMode, string> = {
+  pribadi: 'Keuangan Pribadi',
+  sekolah: 'Bendahara Sekolah',
+}
+
+export const personalIncomeCategories = [
   'Gaji',
   'Freelance',
   'Bonus',
   'Investasi',
   'Bisnis',
   'Hadiah',
-  'Tabungan',
-  'BOS',
-  'KJP',
-  'SPP',
-  'Pendapatan Akhir Tahun',
   'Lain-lain',
 ]
 
-export const expenseCategories = [
+export const personalExpenseCategories = [
   'Makan',
   'Jajan',
   'Hiburan',
@@ -24,6 +24,18 @@ export const expenseCategories = [
   'Tagihan',
   'Kesehatan',
   'Pendidikan',
+  'Lain-lain',
+]
+
+export const schoolIncomeCategories = [
+  'Tabungan',
+  'BOS',
+  'KJP',
+  'SPP',
+  'Pendapatan Akhir Tahun',
+]
+
+export const schoolExpenseCategories = [
   'ATK & Administrasi',
   'Kegiatan Pembelajaran',
   'Kegiatan Siswa',
@@ -38,8 +50,84 @@ export const expenseCategories = [
   'Kesehatan & Keamanan',
   'Seragam & Perlengkapan',
   'Pajak & Administrasi Bank',
-  'Lain-lain',
 ]
+
+export const categoriesByWorkspace: Record<WorkspaceMode, { income: string[]; expense: string[] }> = {
+  pribadi: {
+    income: personalIncomeCategories,
+    expense: personalExpenseCategories,
+  },
+  sekolah: {
+    income: schoolIncomeCategories,
+    expense: schoolExpenseCategories,
+  },
+}
+
+export const getCategoriesByWorkspace = (workspace: WorkspaceMode, type: TransactionType): string[] =>
+  categoriesByWorkspace[workspace]?.[type] ?? categoriesByWorkspace.pribadi[type]
+
+export const incomeCategories = [...personalIncomeCategories, ...schoolIncomeCategories]
+export const expenseCategories = [...personalExpenseCategories, ...schoolExpenseCategories]
+
+export const categoryColors: Record<string, string> = {
+  // Pribadi - Pendapatan
+  Gaji: '#16a34a',
+  Freelance: '#0d9488',
+  Bonus: '#10b981',
+  Investasi: '#2563eb',
+  Bisnis: '#4f46e5',
+  Hadiah: '#8b5cf6',
+  // Pribadi - Pengeluaran
+  Makan: '#ef4444',
+  Jajan: '#f97316',
+  Hiburan: '#8b5cf6',
+  Transportasi: '#3b82f6',
+  Belanja: '#ec4899',
+  Tagihan: '#f59e0b',
+  Kesehatan: '#10b981',
+  Pendidikan: '#06b6d4',
+  // Sekolah - Pendapatan
+  Tabungan: '#0ea5e9',
+  BOS: '#16a34a',
+  KJP: '#0d9488',
+  SPP: '#2563eb',
+  'Pendapatan Akhir Tahun': '#7c3aed',
+  // Sekolah - Pengeluaran
+  'ATK & Administrasi': '#0f172a',
+  'Kegiatan Pembelajaran': '#2563eb',
+  'Kegiatan Siswa': '#8b5cf6',
+  'Ujian & Evaluasi': '#6366f1',
+  'Sarana & Prasarana': '#f59e0b',
+  'Kebersihan & Sanitasi': '#14b8a6',
+  'Listrik, Air & Internet': '#06b6d4',
+  'Pemeliharaan Gedung': '#ea580c',
+  'Honorarium & Jasa': '#10b981',
+  Konsumsi: '#ef4444',
+  'Transportasi & Perjalanan Dinas': '#3b82f6',
+  'Kesehatan & Keamanan': '#22c55e',
+  'Seragam & Perlengkapan': '#ec4899',
+  'Pajak & Administrasi Bank': '#64748b',
+  // Umum
+  'Lain-lain': '#64748b',
+}
+
+const FALLBACK_COLORS = [
+  '#0f172a',
+  '#14b8a6',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ef4444',
+  '#10b981',
+  '#f97316',
+  '#3b82f6',
+  '#ec4899',
+  '#06b6d4',
+  '#84cc16',
+  '#6366f1',
+]
+
+export const getCategoryColor = (category: string, index = 0): string =>
+  categoryColors[category] ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length]
 
 export const paymentMethods = ['Cash', 'Transfer Bank', 'E-Wallet', 'Kartu Debit', 'Kartu Kredit', 'Lainnya']
 

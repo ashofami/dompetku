@@ -45,10 +45,30 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { expenseCategories, formatRupiah, generateId, getDaysInMonth, getMonthLabel, getTodayISO, incomeCategories, monthNames, paymentMethods, sumTransactions } from './lib/finance'
+import {
+  formatRupiah,
+  generateId,
+  getCategoriesByWorkspace,
+  getCategoryColor,
+  getDaysInMonth,
+  getMonthLabel,
+  getTodayISO,
+  monthNames,
+  paymentMethods,
+  sumTransactions,
+  workspaceLabels,
+} from './lib/finance'
 import { createTransaction, deleteTransactionById, ensureProfileExists, fetchProfileByUser, fetchTransactionsByUser, normalizeProfile, syncDefaultCategories, updateTransactionById } from './lib/dompetku'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
-import type { DraftTransaction, Transaction, TransactionType, UserProfile } from './types'
+import type { DraftTransaction, Transaction, TransactionType, UserProfile, WorkspaceMode } from './types'
+
+const WORKSPACE_STORAGE_KEY = 'dompetku-workspace'
+
+const getStoredWorkspace = (): WorkspaceMode => {
+  if (typeof window === 'undefined') return 'pribadi'
+  const saved = window.localStorage.getItem(WORKSPACE_STORAGE_KEY)
+  return saved === 'sekolah' ? 'sekolah' : 'pribadi'
+}
 
 const emptyDraft: DraftTransaction = {
   description: '',
@@ -70,7 +90,10 @@ type AuthContextType = {
 }
 
 type FinanceContextType = {
+  workspace: WorkspaceMode
+  setWorkspace: (mode: WorkspaceMode) => void
   transactions: Transaction[]
+  allTransactions: Transaction[]
   addTransaction: (transaction: Transaction) => Promise<void>
   updateTransaction: (id: string, transaction: Transaction) => Promise<void>
   deleteTransaction: (id: string) => Promise<void>
@@ -236,51 +259,73 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
 function FinanceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
-  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [workspace, setWorkspaceState] = useState<WorkspaceMode>(() => getStoredWorkspace())
+  const [allTransactions, setAllTransactions] = useState<Transaction[]>([])
+
+  const setWorkspace = (mode: WorkspaceMode) => {
+    setWorkspaceState(mode)
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(WORKSPACE_STORAGE_KEY, mode)
+    }
+  }
 
   useEffect(() => {
     const load = async () => {
       if (!user?.id || !supabase) {
-        setTransactions([])
+        setAllTransactions([])
         return
       }
 
       try {
         await syncDefaultCategories(user.id).catch((err) => console.warn('Failed to sync default categories', err))
         const rows = await fetchTransactionsByUser(user.id)
-        setTransactions(rows)
+        setAllTransactions(rows)
       } catch (error) {
         console.error('Failed to load transactions', error)
-        setTransactions([])
+        setAllTransactions([])
       }
     }
 
     load()
   }, [user?.id])
 
+  const transactions = useMemo(
+    () => allTransactions.filter((item) => (item.workspace ?? 'pribadi') === workspace),
+    [allTransactions, workspace],
+  )
+
   const addTransaction = async (transaction: Transaction) => {
     if (!user?.id || !supabase) return
 
-    const created = await createTransaction({ ...transaction, user_id: user.id })
-    setTransactions((current) => [created, ...current])
+    const created = await createTransaction({
+      ...transaction,
+      user_id: user.id,
+      workspace: transaction.workspace ?? workspace,
+    })
+    setAllTransactions((current) => [created, ...current])
   }
 
   const updateTransaction = async (id: string, transaction: Transaction) => {
     if (!user?.id || !supabase) return
 
-    const updated = await updateTransactionById({ ...transaction, id, user_id: user.id })
-    setTransactions((current) => current.map((item) => (item.id === id ? updated : item)))
+    const updated = await updateTransactionById({
+      ...transaction,
+      id,
+      user_id: user.id,
+      workspace: transaction.workspace ?? workspace,
+    })
+    setAllTransactions((current) => current.map((item) => (item.id === id ? updated : item)))
   }
 
   const deleteTransaction = async (id: string) => {
     if (!user?.id || !supabase) return
 
     await deleteTransactionById(id, user.id)
-    setTransactions((current) => current.filter((item) => item.id !== id))
+    setAllTransactions((current) => current.filter((item) => item.id !== id))
   }
 
   return (
-    <FinanceContext.Provider value={{ transactions, addTransaction, updateTransaction, deleteTransaction }}>
+    <FinanceContext.Provider value={{ workspace, setWorkspace, transactions, allTransactions, addTransaction, updateTransaction, deleteTransaction }}>
       {children}
     </FinanceContext.Provider>
   )
@@ -306,6 +351,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { user, logout } = useAuth()
+  const { workspace, setWorkspace } = useFinance()
 
   const navItems: Array<{ label: string; to: string; icon: LucideIcon }> = [
     { label: 'Dashboard', to: '/', icon: LayoutDashboard },
@@ -327,6 +373,27 @@ function AppLayout() {
           <div className="brand-mark">D</div>
           <div>
             <p className="brand-name">DompetKu</p>
+            <span>{workspaceLabels[workspace]}</span>
+          </div>
+        </div>
+
+        <div className="workspace-switcher" role="group" aria-label="Pilih mode buku kas">
+          <span className="workspace-switcher-label">Buku Kas</span>
+          <div className="workspace-segmented">
+            <button
+              type="button"
+              className={`workspace-option ${workspace === 'pribadi' ? 'active' : ''}`}
+              onClick={() => setWorkspace('pribadi')}
+            >
+              Keuangan Pribadi
+            </button>
+            <button
+              type="button"
+              className={`workspace-option ${workspace === 'sekolah' ? 'active' : ''}`}
+              onClick={() => setWorkspace('sekolah')}
+            >
+              Bendahara Sekolah
+            </button>
           </div>
         </div>
 
@@ -513,11 +580,12 @@ function RegisterPage() {
 }
 
 function DashboardPage() {
-  const { transactions } = useFinance()
+  const { transactions, workspace } = useFinance()
   const { user } = useAuth()
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth())
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
   const [printRequestedAt, setPrintRequestedAt] = useState<Date | null>(null)
+  const reportTitle = workspace === 'sekolah' ? 'Laporan Pertanggungjawaban Bendahara Sekolah' : 'Laporan Keuangan Pribadi'
 
   const totalIncome = useMemo(() => sumTransactions(transactions, 'income'), [transactions])
   const totalExpense = useMemo(() => sumTransactions(transactions, 'expense'), [transactions])
@@ -575,7 +643,8 @@ function DashboardPage() {
 
   const exportCsv = () => {
     const rows: Array<Array<string | number>> = [
-      ['Laporan Pertanggungjawaban Bendahara Sekolah'],
+      [reportTitle],
+      ['Buku Kas', workspaceLabels[workspace]],
       ['Nama', user?.full_name ?? 'Pengguna'],
       ['Tanggal ekspor', formatDate(new Date().toISOString().slice(0, 10))],
       ['Total Saldo', formatRupiah(totalBalance)],
@@ -601,7 +670,7 @@ function DashboardPage() {
     const downloadUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const link = document.createElement('a')
     link.href = downloadUrl
-    link.download = `laporan-bendahara-${getTodayISO()}.csv`
+    link.download = `laporan-${workspace}-${getTodayISO()}.csv`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0)
   }
@@ -610,7 +679,11 @@ function DashboardPage() {
     <div className="dashboard-page">
       <div className="toolbar-row">
         <div>
-          <p className="section-label">Filter Bulan & Tahun</p>
+          <div className="header-meta-row">
+            <p className="section-label">Filter Bulan & Tahun</p>
+            <span className={`workspace-badge ${workspace}`}>{workspaceLabels[workspace]}</span>
+          </div>
+          <h2 className="page-title">Ringkasan {workspaceLabels[workspace]}</h2>
         </div>
 
         <div className="filters">
@@ -652,8 +725,9 @@ function DashboardPage() {
         </div>
       </section>
 
-      <section className="print-report" aria-label="Laporan pertanggungjawaban bendahara sekolah">
-        <h1>Laporan Pertanggungjawaban Bendahara Sekolah</h1>
+      <section className="print-report" aria-label={reportTitle}>
+        <h1>{reportTitle}</h1>
+        <p>Buku Kas: {workspaceLabels[workspace]}</p>
         <p>Nama: {user?.full_name || 'Pengguna'}</p>
         <p>Tanggal ekspor: {printRequestedAt ? formatDate(printRequestedAt.toISOString().slice(0, 10)) : ''}</p>
 
@@ -746,7 +820,7 @@ function DashboardPage() {
               <PieChart>
                 <Pie data={donutData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={90} paddingAngle={4}>
                   {donutData.map((entry, index) => (
-                    <Cell key={`${entry.name}-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                    <Cell key={`${entry.name}-${index}`} fill={getCategoryColor(entry.name, index)} />
                   ))}
                 </Pie>
                 <Tooltip formatter={(value) => formatRupiah(Number(value ?? 0))} />
@@ -755,7 +829,7 @@ function DashboardPage() {
             <div className="legend-list">
               {donutData.map((entry, index) => (
                 <div key={entry.name} className="legend-item">
-                  <span className="dot" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />
+                  <span className="dot" style={{ background: getCategoryColor(entry.name, index) }} />
                   <span>{entry.name}</span>
                   <strong>{entry.percent.toFixed(0)}%</strong>
                 </div>
@@ -805,7 +879,7 @@ function DashboardPage() {
 
 function TransactionPage({ type }: { type: TransactionType }) {
   const { user } = useAuth()
-  const { transactions, addTransaction, updateTransaction, deleteTransaction } = useFinance()
+  const { workspace, transactions, addTransaction, updateTransaction, deleteTransaction } = useFinance()
   const [search, setSearch] = useState('')
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth())
   const [selectedCategory, setSelectedCategory] = useState('Semua')
@@ -814,8 +888,16 @@ function TransactionPage({ type }: { type: TransactionType }) {
   const [errorMessage, setErrorMessage] = useState('')
   const [draft, setDraft] = useState<DraftTransaction>(emptyDraft)
 
-  const categories = type === 'income' ? incomeCategories : expenseCategories
+  const categories = useMemo(() => getCategoriesByWorkspace(workspace, type), [workspace, type])
   const perPage = 5
+
+  useEffect(() => {
+    setSelectedCategory('Semua')
+    setDraft({ ...emptyDraft, transaction_date: getTodayISO() })
+    setEditingId(null)
+    setErrorMessage('')
+    setPage(1)
+  }, [workspace, type])
 
   const filtered = useMemo(() => {
     const cleaned = transactions.filter((item) => item.type === type)
@@ -858,6 +940,7 @@ function TransactionPage({ type }: { type: TransactionType }) {
     const payload: Transaction = {
       id: editingId ?? generateId(),
       user_id: user.id,
+      workspace,
       type,
       category: draft.category,
       description: draft.description.trim(),
@@ -904,7 +987,10 @@ function TransactionPage({ type }: { type: TransactionType }) {
     <div className="page-box">
       <div className="page-header">
         <div>
-          <p className="section-label">{type === 'income' ? 'Pendapatan' : 'Pengeluaran'}</p>
+          <div className="header-meta-row">
+            <p className="section-label">{type === 'income' ? 'Pendapatan' : 'Pengeluaran'}</p>
+            <span className={`workspace-badge ${workspace}`}>{workspaceLabels[workspace]}</span>
+          </div>
           <h2>{type === 'income' ? 'Kelola pendapatan' : 'Kelola pengeluaran'}</h2>
         </div>
         <button type="button" className="primary-button small" onClick={() => resetForm()}>
@@ -925,7 +1011,21 @@ function TransactionPage({ type }: { type: TransactionType }) {
 
             <label>
               <span>Nama {type === 'income' ? 'Pendapatan' : 'Pengeluaran'}</span>
-              <input type="text" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder={type === 'income' ? 'Gaji bulanan' : 'Makan siang'} required />
+              <input
+                type="text"
+                value={draft.description}
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+                placeholder={
+                  workspace === 'sekolah'
+                    ? type === 'income'
+                      ? 'Dana BOS tahap 1'
+                      : 'Pembelian ATK'
+                    : type === 'income'
+                      ? 'Gaji bulanan'
+                      : 'Makan siang'
+                }
+                required
+              />
             </label>
 
             <label>
@@ -1193,33 +1293,6 @@ function formatDate(dateValue: string) {
 function formatCompact(value: number) {
   return `Rp${Math.round(value / 1000)}k`
 }
-
-const CHART_COLORS = [
-  '#0f172a',
-  '#14b8a6',
-  '#f59e0b',
-  '#8b5cf6',
-  '#ef4444',
-  '#10b981',
-  '#f97316',
-  '#3b82f6',
-  '#ec4899',
-  '#06b6d4',
-  '#84cc16',
-  '#6366f1',
-  '#d946ef',
-  '#0ea5e9',
-  '#eab308',
-  '#22c55e',
-  '#e11d48',
-  '#7c3aed',
-  '#0d9488',
-  '#ea580c',
-  '#2563eb',
-  '#4f46e5',
-  '#059669',
-  '#dc2626',
-]
 
 export default App
 

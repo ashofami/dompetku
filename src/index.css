@@ -86,6 +86,92 @@ button {
   font-size: 0.75rem;
 }
 
+.workspace-switcher {
+  margin-top: 14px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.workspace-switcher-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+  padding: 0 2px;
+}
+
+.workspace-segmented {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.workspace-option {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  color: #cbd5e1;
+  background: transparent;
+  transition: all 0.18s ease;
+}
+
+.workspace-option:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.workspace-option.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border-color: rgba(147, 197, 253, 0.35);
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.28);
+}
+
+.header-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.workspace-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.workspace-badge.pribadi {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+}
+
+.workspace-badge.sekolah {
+  background: rgba(13, 148, 136, 0.12);
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.24);
+}
+
 .nav-list {
   display: flex;
   flex-direction: column;
