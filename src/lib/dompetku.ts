@@ -1,18 +1,9 @@
 import type { Transaction, UserProfile } from '../types'
+import { expenseCategories, incomeCategories } from './finance'
 import { supabase } from './supabase'
 
-export const defaultIncomeCategories = ['Gaji', 'Freelance', 'Bonus', 'Investasi', 'Bisnis', 'Hadiah', 'Lain-lain']
-export const defaultExpenseCategories = [
-  'Makan',
-  'Jajan',
-  'Hiburan',
-  'Transportasi',
-  'Belanja',
-  'Tagihan',
-  'Kesehatan',
-  'Pendidikan',
-  'Lain-lain',
-]
+export const defaultIncomeCategories = incomeCategories
+export const defaultExpenseCategories = expenseCategories
 
 export const normalizeProfile = (user: { id: string; email?: string | null; user_metadata?: { full_name?: string } | null }): UserProfile => ({
   id: user.id,

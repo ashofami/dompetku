@@ -1,3 +1,4 @@
+import { expenseCategories, incomeCategories } from './finance'
 import { supabase } from './supabase'
 import type { Transaction, TransactionType, UserProfile } from '../types'
 
@@ -37,8 +38,8 @@ export type DbTransactionRow = {
   } | null
 }
 
-export const DEFAULT_INCOME_CATEGORIES = ['Gaji', 'Freelance', 'Bonus', 'Investasi', 'Bisnis', 'Hadiah', 'Lain-lain']
-export const DEFAULT_EXPENSE_CATEGORIES = ['Makan', 'Jajan', 'Hiburan', 'Transportasi', 'Belanja', 'Tagihan', 'Kesehatan', 'Pendidikan', 'Lain-lain']
+export const DEFAULT_INCOME_CATEGORIES = incomeCategories
+export const DEFAULT_EXPENSE_CATEGORIES = expenseCategories
 
 export const getAuthenticatedUser = async (): Promise<UserProfile | null> => {
   if (!supabase) return null

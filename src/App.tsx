@@ -52,7 +52,7 @@ import type { DraftTransaction, Transaction, TransactionType, UserProfile } from
 
 const emptyDraft: DraftTransaction = {
   description: '',
-  category: 'Gaji',
+  category: '',
   amount: '',
   transaction_date: getTodayISO(),
   payment_method: 'Cash',
@@ -246,6 +246,7 @@ function FinanceProvider({ children }: { children: ReactNode }) {
       }
 
       try {
+        await syncDefaultCategories(user.id).catch((err) => console.warn('Failed to sync default categories', err))
         const rows = await fetchTransactionsByUser(user.id)
         setTransactions(rows)
       } catch (error) {
@@ -1193,7 +1194,32 @@ function formatCompact(value: number) {
   return `Rp${Math.round(value / 1000)}k`
 }
 
-const CHART_COLORS = ['#0f172a', '#14b8a6', '#f59e0b', '#8b5cf6', '#ef4444', '#10b981', '#f97316', '#3b82f6']
+const CHART_COLORS = [
+  '#0f172a',
+  '#14b8a6',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ef4444',
+  '#10b981',
+  '#f97316',
+  '#3b82f6',
+  '#ec4899',
+  '#06b6d4',
+  '#84cc16',
+  '#6366f1',
+  '#d946ef',
+  '#0ea5e9',
+  '#eab308',
+  '#22c55e',
+  '#e11d48',
+  '#7c3aed',
+  '#0d9488',
+  '#ea580c',
+  '#2563eb',
+  '#4f46e5',
+  '#059669',
+  '#dc2626',
+]
 
 export default App
 

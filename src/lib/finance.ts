@@ -1,6 +1,19 @@
 import type { Transaction, TransactionType } from '../types'
 
-export const incomeCategories = ['Gaji', 'Freelance', 'Bonus', 'Investasi', 'Bisnis', 'Hadiah', 'Lain-lain']
+export const incomeCategories = [
+  'Gaji',
+  'Freelance',
+  'Bonus',
+  'Investasi',
+  'Bisnis',
+  'Hadiah',
+  'Tabungan',
+  'BOS',
+  'KJP',
+  'SPP',
+  'Pendapatan Akhir Tahun',
+  'Lain-lain',
+]
 
 export const expenseCategories = [
   'Makan',
@@ -11,6 +24,20 @@ export const expenseCategories = [
   'Tagihan',
   'Kesehatan',
   'Pendidikan',
+  'ATK & Administrasi',
+  'Kegiatan Pembelajaran',
+  'Kegiatan Siswa',
+  'Ujian & Evaluasi',
+  'Sarana & Prasarana',
+  'Kebersihan & Sanitasi',
+  'Listrik, Air & Internet',
+  'Pemeliharaan Gedung',
+  'Honorarium & Jasa',
+  'Konsumsi',
+  'Transportasi & Perjalanan Dinas',
+  'Kesehatan & Keamanan',
+  'Seragam & Perlengkapan',
+  'Pajak & Administrasi Bank',
   'Lain-lain',
 ]
 
