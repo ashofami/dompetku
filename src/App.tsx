@@ -11,6 +11,8 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   Download,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   FileText,
   LayoutDashboard,
@@ -26,6 +28,7 @@ import {
 } from 'lucide-react'
 import {
   BrowserRouter,
+  Link,
   Navigate,
   NavLink,
   Outlet,
@@ -84,6 +87,7 @@ type AuthContextType = {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (fullName: string, email: string, password: string) => Promise<void>
+  resetPassword: (email: string) => Promise<void>
   logout: () => Promise<void>
   updateProfile: (fullName: string) => Promise<void>
   updatePassword: (newPassword: string) => Promise<void>
@@ -220,6 +224,28 @@ function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const resetPassword = async (email: string) => {
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!normalizedEmail) {
+      throw new Error('Silakan masukkan alamat email Anda.')
+    }
+
+    if (!supabase) {
+      throw new Error('Supabase belum dikonfigurasi. Silakan isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.')
+    }
+
+    const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, redirectTo ? { redirectTo } : undefined)
+
+    if (error) {
+      const message = error.message.toLowerCase()
+      if (message.includes('rate limit')) {
+        throw new Error('Terlalu banyak permintaan reset password. Tunggu beberapa menit lalu coba lagi.')
+      }
+      throw new Error(error.message)
+    }
+  }
+
   const logout = async () => {
     if (!supabase) return
     const { error } = await supabase.auth.signOut()
@@ -251,7 +277,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updatePassword }}>
+    <AuthContext.Provider value={{ user, loading, login, register, resetPassword, logout, updateProfile, updatePassword }}>
       {children}
     </AuthContext.Provider>
   )
@@ -438,6 +464,8 @@ function LoginPage() {
   const { login, user } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [infoMessage, setInfoMessage] = useState('')
 
@@ -453,13 +481,17 @@ function LoginPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (isSubmitting) return
     setError('')
+    setIsSubmitting(true)
 
     try {
-      await login(email, password)
+      await login(email.trim(), password)
       navigate('/')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login gagal.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -474,23 +506,49 @@ function LoginPage() {
         <form onSubmit={submit} className="auth-form">
           <label>
             <span>Email</span>
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="email@contoh.com" required />
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="email@contoh.com"
+              required
+            />
           </label>
 
           <label>
             <span>Password</span>
-            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" required />
+            <div className="password-input-wrap">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="••••••••"
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowPassword((value) => !value)}
+                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
 
-          {error ? <div className="error-box">{error}</div> : null}
+          {error ? <div className="error-box" role="alert">{error}</div> : null}
           {infoMessage ? <div className="success-box">{infoMessage}</div> : null}
 
-          <button type="submit" className="primary-button">Login</button>
+          <button type="submit" className="primary-button auth-submit-button" disabled={isSubmitting}>
+            {isSubmitting ? 'Memproses...' : 'Login'}
+          </button>
         </form>
 
         <div className="auth-links">
-          <a href="/register">Registrasi</a>
-          <a href="/login">Lupa Password</a>
+          <Link to="/register">Registrasi</Link>
+          <Link to="/forgot-password">Lupa Password</Link>
         </div>
 
         <div className="watermark auth-watermark">Created by @ashofaya</div>
@@ -506,6 +564,9 @@ function RegisterPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
 
@@ -515,6 +576,7 @@ function RegisterPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (isSubmitting) return
     setError('')
     setSuccessMessage('')
 
@@ -523,6 +585,7 @@ function RegisterPage() {
       return
     }
 
+    setIsSubmitting(true)
     try {
       await register(fullName, email, password)
       const info = 'Registrasi berhasil. Cek email Anda untuk verifikasi sebelum login.'
@@ -531,6 +594,8 @@ function RegisterPage() {
       navigate('/login')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registrasi gagal.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -545,32 +610,151 @@ function RegisterPage() {
         <form onSubmit={submit} className="auth-form">
           <label>
             <span>Nama lengkap</span>
-            <input type="text" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Nama lengkap" required />
+            <input
+              type="text"
+              autoComplete="name"
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+              placeholder="Nama lengkap"
+              required
+            />
           </label>
 
           <label>
             <span>Email</span>
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="email@contoh.com" required />
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="email@contoh.com"
+              required
+            />
           </label>
 
           <label>
             <span>Password</span>
-            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Minimal 6 karakter" required />
+            <div className="password-input-wrap">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Minimal 6 karakter"
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowPassword((value) => !value)}
+                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
 
           <label>
             <span>Konfirmasi password</span>
-            <input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Ulangi password" required />
+            <div className="password-input-wrap">
+              <input
+                type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Ulangi password"
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowConfirmPassword((value) => !value)}
+                aria-label={showConfirmPassword ? 'Sembunyikan konfirmasi password' : 'Tampilkan konfirmasi password'}
+              >
+                {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </label>
 
-          {error ? <div className="error-box">{error}</div> : null}
+          {error ? <div className="error-box" role="alert">{error}</div> : null}
           {successMessage ? <div className="success-box">{successMessage}</div> : null}
 
-          <button type="submit" className="primary-button">Register</button>
+          <button type="submit" className="primary-button auth-submit-button" disabled={isSubmitting}>
+            {isSubmitting ? 'Memproses...' : 'Daftar'}
+          </button>
         </form>
 
         <div className="auth-links">
-          <a href="/login">Sudah punya akun?</a>
+          <Link to="/login">Sudah punya akun?</Link>
+        </div>
+
+        <div className="watermark auth-watermark">Created by @ashofaya</div>
+      </div>
+    </div>
+  )
+}
+
+function ForgotPasswordPage() {
+  const navigate = useNavigate()
+  const { resetPassword, user } = useAuth()
+  const [email, setEmail] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+
+  useEffect(() => {
+    if (user) navigate('/')
+  }, [user, navigate])
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (isSubmitting) return
+    setError('')
+    setSuccessMessage('')
+    setIsSubmitting(true)
+
+    try {
+      await resetPassword(email)
+      setSuccessMessage('Link reset password telah dikirim ke email Anda. Silakan cek kotak masuk atau folder spam.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengirim link reset password.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <div className="auth-header">
+          <span className="brand-badge">D</span>
+          <h2>Lupa Password</h2>
+        </div>
+
+        <form onSubmit={submit} className="auth-form">
+          <label>
+            <span>Email terdaftar</span>
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="email@contoh.com"
+              required
+            />
+          </label>
+
+          {error ? <div className="error-box" role="alert">{error}</div> : null}
+          {successMessage ? <div className="success-box">{successMessage}</div> : null}
+
+          <button type="submit" className="primary-button auth-submit-button" disabled={isSubmitting}>
+            {isSubmitting ? 'Memproses...' : 'Kirim Link Reset'}
+          </button>
+        </form>
+
+        <div className="auth-links">
+          <Link to="/login">Kembali ke Login</Link>
+          <Link to="/register">Registrasi</Link>
         </div>
 
         <div className="watermark auth-watermark">Created by @ashofaya</div>
@@ -1269,6 +1453,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
       <Route path="/" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
         <Route index element={<DashboardPage />} />
