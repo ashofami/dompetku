@@ -17,10 +17,10 @@ import {
   LogOut,
   Menu,
   Pencil,
-  Plus,
   Search,
   Settings,
   Trash2,
+  Wallet,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -363,7 +363,7 @@ function AppLayout() {
   const initials = user?.full_name?.split(' ').slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'DU'
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell workspace-${workspace}`} data-workspace={workspace}>
       <button className="mobile-menu-button" type="button" onClick={() => setMobileOpen((value) => !value)}>
         {mobileOpen ? <X size={18} /> : <Menu size={18} />}
       </button>
@@ -382,14 +382,14 @@ function AppLayout() {
           <div className="workspace-segmented">
             <button
               type="button"
-              className={`workspace-option ${workspace === 'pribadi' ? 'active' : ''}`}
+              className={`workspace-option pribadi ${workspace === 'pribadi' ? 'active' : ''}`}
               onClick={() => setWorkspace('pribadi')}
             >
               Keuangan Pribadi
             </button>
             <button
               type="button"
-              className={`workspace-option ${workspace === 'sekolah' ? 'active' : ''}`}
+              className={`workspace-option sekolah ${workspace === 'sekolah' ? 'active' : ''}`}
               onClick={() => setWorkspace('sekolah')}
             >
               Bendahara Sekolah
@@ -623,6 +623,14 @@ function DashboardPage() {
     [transactions, selectedMonth, selectedYear],
   )
 
+  const xAxisTicks = useMemo(() => {
+    const days = getDaysInMonth(selectedYear, selectedMonth)
+    return ['1', '5', '10', '15', '20', '25', '30'].filter((day) => Number(day) <= days)
+  }, [selectedMonth, selectedYear])
+
+  const hasIncomeData = useMemo(() => incomeSeries.some((point) => point.amount > 0), [incomeSeries])
+  const hasExpenseData = useMemo(() => expenseSeries.some((point) => point.amount > 0), [expenseSeries])
+
   const donutData = useMemo(() => {
     const grouped = new Map<string, number>()
     const monthExpenseItems = transactions.filter((item) => item.type === 'expense' && matchesMonth(item.transaction_date, selectedMonth, selectedYear))
@@ -782,9 +790,25 @@ function DashboardPage() {
       </section>
 
       <div className="summary-grid">
-        <StatCard title="Total Saldo" value={formatRupiah(totalBalance)} tone="neutral" />
-        <StatCard title="Total Pendapatan" value={formatRupiah(monthIncome)} tone="income" />
-        <StatCard title="Total Pengeluaran" value={formatRupiah(monthExpense)} tone="expense" />
+        <StatCard
+          title="Total Saldo"
+          value={formatRupiah(totalBalance)}
+          tone="neutral"
+          icon={Wallet}
+          isNegative={totalBalance < 0}
+        />
+        <StatCard
+          title="Total Pendapatan"
+          value={formatRupiah(monthIncome)}
+          tone="income"
+          icon={ArrowUpCircle}
+        />
+        <StatCard
+          title="Total Pengeluaran"
+          value={formatRupiah(monthExpense)}
+          tone="expense"
+          icon={ArrowDownCircle}
+        />
       </div>
 
       <div className="chart-grid">
@@ -792,10 +816,15 @@ function DashboardPage() {
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={incomeSeries}>
               <CartesianGrid strokeDasharray="3 3" stroke="#dbe7f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-              <YAxis tickFormatter={(value) => formatCompact(value)} tick={{ fontSize: 12 }} />
+              <XAxis dataKey="label" ticks={xAxisTicks} interval={0} tick={{ fontSize: 12 }} />
+              <YAxis
+                domain={hasIncomeData ? [0, 'auto'] : [0, 100000]}
+                allowDecimals={false}
+                tickFormatter={(value) => formatCompact(value)}
+                tick={{ fontSize: 12 }}
+              />
               <Tooltip formatter={(value) => [formatRupiah(Number(value ?? 0)), 'Pendapatan']} labelFormatter={(label) => `Tanggal: ${label}`} />
-              <Line type="monotone" dataKey="amount" stroke="#16a34a" strokeWidth={3} dot={{ r: 2 }} activeDot={{ r: 5 }} />
+              <Line type="linear" dataKey="amount" stroke="#16a34a" strokeWidth={3} dot={{ r: 2 }} activeDot={{ r: 5 }} />
             </LineChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -804,10 +833,15 @@ function DashboardPage() {
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={expenseSeries}>
               <CartesianGrid strokeDasharray="3 3" stroke="#dbe7f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-              <YAxis tickFormatter={(value) => formatCompact(value)} tick={{ fontSize: 12 }} />
+              <XAxis dataKey="label" ticks={xAxisTicks} interval={0} tick={{ fontSize: 12 }} />
+              <YAxis
+                domain={hasExpenseData ? [0, 'auto'] : [0, 100000]}
+                allowDecimals={false}
+                tickFormatter={(value) => formatCompact(value)}
+                tick={{ fontSize: 12 }}
+              />
               <Tooltip formatter={(value) => [formatRupiah(Number(value ?? 0)), 'Pengeluaran']} labelFormatter={(label) => `Tanggal: ${label}`} />
-              <Line type="monotone" dataKey="amount" stroke="#ef4444" strokeWidth={3} dot={{ r: 2 }} activeDot={{ r: 5 }} />
+              <Line type="linear" dataKey="amount" stroke="#ef4444" strokeWidth={3} dot={{ r: 2 }} activeDot={{ r: 5 }} />
             </LineChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -816,24 +850,34 @@ function DashboardPage() {
       <div className="dashboard-lower-grid">
         <ChartCard title="Donut Chart Pengeluaran Berdasarkan Kategori" subtitle={`${getMonthLabel(selectedMonth)} ${selectedYear}`}>
           <div className="donut-wrap">
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie data={donutData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={90} paddingAngle={4}>
-                  {donutData.map((entry, index) => (
-                    <Cell key={`${entry.name}-${index}`} fill={getCategoryColor(entry.name, index)} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value) => formatRupiah(Number(value ?? 0))} />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="donut-chart-box">
+              <ResponsiveContainer width="100%" height={240}>
+                <PieChart>
+                  <Pie data={donutData} dataKey="value" nameKey="name" innerRadius={64} outerRadius={92} paddingAngle={3}>
+                    {donutData.map((entry, index) => (
+                      <Cell key={`${entry.name}-${index}`} fill={getCategoryColor(entry.name, index)} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => formatRupiah(Number(value ?? 0))} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="donut-center-label">
+                <span>Total Pengeluaran</span>
+                <strong>{formatRupiah(monthExpense)}</strong>
+              </div>
+            </div>
             <div className="legend-list">
-              {donutData.map((entry, index) => (
+              {donutData.length ? donutData.map((entry, index) => (
                 <div key={entry.name} className="legend-item">
                   <span className="dot" style={{ background: getCategoryColor(entry.name, index) }} />
-                  <span>{entry.name}</span>
-                  <strong>{entry.percent.toFixed(0)}%</strong>
+                  <span className="legend-name">{entry.name}</span>
+                  <strong className="legend-value">
+                    {formatRupiah(entry.value)} ({entry.percent.toFixed(0)}%)
+                  </strong>
                 </div>
-              ))}
+              )) : (
+                <p className="empty-legend">Belum ada pengeluaran bulan ini.</p>
+              )}
             </div>
           </div>
         </ChartCard>
@@ -844,28 +888,26 @@ function DashboardPage() {
               <thead>
                 <tr>
                   <th>Tanggal</th>
-                  <th>Ket.</th>
+                  <th>Keterangan</th>
                   <th>Kategori</th>
-                  <th>Tipe</th>
                   <th>Nominal</th>
                 </tr>
               </thead>
               <tbody>
                 {recentTransactions.length ? recentTransactions.map((item) => (
                   <tr key={item.id}>
-                    <td>{formatDate(item.transaction_date)}</td>
-                    <td>{item.description}</td>
-                    <td>{item.category}</td>
+                    <td className="date-cell">{formatDate(item.transaction_date)}</td>
+                    <td className="desc-cell">{item.description}</td>
                     <td>
-                      <span className={`type-pill ${item.type === 'income' ? 'income' : 'expense'}`}>
-                        {item.type === 'income' ? 'Pendapatan' : 'Pengeluaran'}
-                      </span>
+                      <CategoryBadge category={item.category} />
                     </td>
-                    <td className={item.type === 'income' ? 'amount-income' : 'amount-expense'}>{formatRupiah(Number(item.amount))}</td>
+                    <td className={item.type === 'income' ? 'amount-income' : 'amount-expense'}>
+                      {formatRupiah(Number(item.amount))}
+                    </td>
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan={5} className="empty-cell">Belum ada transaksi.</td>
+                    <td colSpan={4} className="empty-cell">Belum ada transaksi.</td>
                   </tr>
                 )}
               </tbody>
@@ -993,21 +1035,36 @@ function TransactionPage({ type }: { type: TransactionType }) {
           </div>
           <h2>{type === 'income' ? 'Kelola pendapatan' : 'Kelola pengeluaran'}</h2>
         </div>
-        <button type="button" className="primary-button small" onClick={() => resetForm()}>
-          <Plus size={16} />
-          {editingId ? 'Reset form' : 'Tambah baru'}
-        </button>
+        {editingId ? (
+          <button type="button" className="secondary-action-button small" onClick={() => resetForm()}>
+            <X size={16} />
+            Batal Edit
+          </button>
+        ) : null}
       </div>
 
       <div className="transaction-layout">
         <aside className="transaction-form-card">
-          <h3>{editingId ? 'Edit' : 'Tambah'} {type === 'income' ? 'Pendapatan' : 'Pengeluaran'}</h3>
+          <h3 className="form-card-title">{editingId ? 'Edit' : 'Tambah'} {type === 'income' ? 'Pendapatan' : 'Pengeluaran'}</h3>
 
           <form className="transaction-form" onSubmit={handleSubmit}>
-            <label>
-              <span>Tanggal</span>
-              <input type="date" value={draft.transaction_date} onChange={(event) => setDraft({ ...draft, transaction_date: event.target.value })} required />
-            </label>
+            <div className={type === 'expense' ? 'form-row-two-cols' : 'form-row-single'}>
+              <label>
+                <span>Tanggal</span>
+                <input type="date" value={draft.transaction_date} onChange={(event) => setDraft({ ...draft, transaction_date: event.target.value })} required />
+              </label>
+
+              {type === 'expense' ? (
+                <label>
+                  <span>Metode pembayaran</span>
+                  <select value={draft.payment_method} onChange={(event) => setDraft({ ...draft, payment_method: event.target.value })} required>
+                    {paymentMethods.map((method) => (
+                      <option key={method} value={method}>{method}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
 
             <label>
               <span>Nama {type === 'income' ? 'Pendapatan' : 'Pengeluaran'}</span>
@@ -1038,25 +1095,24 @@ function TransactionPage({ type }: { type: TransactionType }) {
               </select>
             </label>
 
-            {type === 'expense' ? (
-              <label>
-                <span>Metode pembayaran</span>
-                <select value={draft.payment_method} onChange={(event) => setDraft({ ...draft, payment_method: event.target.value })} required>
-                  {paymentMethods.map((method) => (
-                    <option key={method} value={method}>{method}</option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-
             <label>
               <span>Nominal</span>
-              <input type="number" min="1" value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.target.value })} placeholder="100000" required />
+              <div className="currency-input-wrap">
+                <span className="currency-prefix">Rp</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatThousandInput(draft.amount)}
+                  onChange={(event) => setDraft({ ...draft, amount: parseThousandInput(event.target.value) })}
+                  placeholder="100.000"
+                  required
+                />
+              </div>
             </label>
 
             <label>
               <span>Catatan</span>
-              <textarea rows={4} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} placeholder="Opsional" />
+              <textarea rows={2} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} placeholder="Opsional" />
             </label>
 
             {errorMessage ? <div className="error-box">{errorMessage}</div> : null}
@@ -1103,9 +1159,11 @@ function TransactionPage({ type }: { type: TransactionType }) {
               <tbody>
                 {pageItems.length ? pageItems.map((item) => (
                   <tr key={item.id}>
-                    <td>{formatDate(item.transaction_date)}</td>
-                    <td>{item.description}</td>
-                    <td>{item.category}</td>
+                    <td className="date-cell">{formatDate(item.transaction_date)}</td>
+                    <td className="desc-cell">{item.description}</td>
+                    <td>
+                      <CategoryBadge category={item.category} />
+                    </td>
                     <td className={item.type === 'income' ? 'amount-income' : 'amount-expense'}>{formatRupiah(Number(item.amount))}</td>
                     <td>
                       <div className="row-actions">
@@ -1236,12 +1294,46 @@ function App() {
   )
 }
 
-function StatCard({ title, value, tone }: { title: string; value: string; tone: 'neutral' | 'income' | 'expense' }) {
+function StatCard({
+  title,
+  value,
+  tone,
+  icon: Icon,
+  isNegative = false,
+}: {
+  title: string
+  value: string
+  tone: 'neutral' | 'income' | 'expense'
+  icon: LucideIcon
+  isNegative?: boolean
+}) {
   return (
     <div className={`stat-card ${tone}`}>
-      <span>{title}</span>
-      <strong>{value}</strong>
+      <div className="stat-card-top">
+        <span>{title}</span>
+        <div className={`stat-icon-circle ${tone}`}>
+          <Icon size={20} />
+        </div>
+      </div>
+      <strong className={isNegative ? 'stat-value-negative' : `stat-value-${tone}`}>{value}</strong>
     </div>
+  )
+}
+
+function CategoryBadge({ category }: { category: string }) {
+  const color = getCategoryColor(category)
+  return (
+    <span
+      className="category-pill"
+      style={{
+        backgroundColor: `${color}16`,
+        borderColor: `${color}36`,
+        color,
+      }}
+    >
+      <span className="category-pill-dot" style={{ backgroundColor: color }} />
+      {category}
+    </span>
   )
 }
 
@@ -1272,12 +1364,12 @@ function buildDailySeries(items: Transaction[], year: number, month: number) {
     const date = new Date(item.transaction_date)
     if (date.getFullYear() !== year || date.getMonth() !== month) return
     const key = date.getDate().toString()
-    dailyMap.set(key, (dailyMap.get(key) ?? 0) + Number(item.amount || 0))
+    dailyMap.set(key, (dailyMap.get(key) ?? 0) + Math.max(0, Number(item.amount || 0)))
   })
 
   return Array.from({ length: days }, (_, index) => {
     const day = index + 1
-    const amount = dailyMap.get(String(day)) ?? 0
+    const amount = Math.max(0, dailyMap.get(String(day)) ?? 0)
     return {
       label: `${day}`,
       amount,
@@ -1291,7 +1383,22 @@ function formatDate(dateValue: string) {
 }
 
 function formatCompact(value: number) {
+  if (value >= 1000000) {
+    const millions = value / 1000000
+    return `Rp${Number.isInteger(millions) ? millions : millions.toFixed(1)}jt`
+  }
   return `Rp${Math.round(value / 1000)}k`
+}
+
+function parseThousandInput(raw: string) {
+  const digitsOnly = raw.replace(/\D/g, '').replace(/^0+/, '')
+  return digitsOnly
+}
+
+function formatThousandInput(digitsOnly: string) {
+  const cleaned = parseThousandInput(digitsOnly)
+  if (!cleaned) return ''
+  return new Intl.NumberFormat('id-ID').format(Number(cleaned))
 }
 
 export default App
